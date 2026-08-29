@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Industrial Image OCR System</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #1c2128;
+      --border: #30363d;
+      --accent: #f0a500;
+      --accent2: #e36d00;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --success: #3fb950;
+      --error: #f85149;
+      --warn: #d29922;
+      --mono: 'Courier New', Courier, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    header h1 { font-size: 17px; font-weight: 600; letter-spacing: .3px; }
+    header p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .badge {
+      margin-left: auto;
+      background: rgba(240,165,0,.15);
+      color: var(--accent);
+      border: 1px solid rgba(240,165,0,.3);
+      border-radius: 20px;
+      padding: 3px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .5px;
+    }
+
+    /* ── Layout ── */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      padding: 28px 32px;
+      max-width: 1280px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    @media (max-width: 780px) {
+      main { grid-template-columns: 1fr; padding: 16px; }
+    }
+
+    /* ── Panel ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .panel-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px; font-weight: 600;
+      background: var(--surface2);
+    }
+    .panel-header .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+    }
+    .panel-body { padding: 20px; }
+
+    /* ── Upload Zone ── */
+    #drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 40px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+    }
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(240,165,0,.05);
+    }
+    #drop-zone input { display: none; }
+    .upload-icon { font-size: 40px; margin-bottom: 12px; }
+    .upload-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .upload-sub   { font-size: 12px; color: var(--muted); }
+
+    /* ── Preview ── */
+    #preview-box { display: none; margin-top: 16px; }
+    #preview-box img {
+      width: 100%; border-radius: 8px;
+      border: 1px solid var(--border);
+      max-height: 320px; object-fit: contain;
+      background: #000;
+    }
+    .file-meta {
+      margin-top: 8px; font-size: 12px; color: var(--muted);
+      display: flex; gap: 16px;
+    }
+
+    /* ── Button ── */
+    #analyze-btn {
+      width: 100%; margin-top: 18px;
+      padding: 13px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000;
+      border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      letter-spacing: .4px;
+      transition: opacity .2s, transform .1s;
+      display: none;
+    }
+    #analyze-btn:hover  { opacity: .9; }
+    #analyze-btn:active { transform: scale(.98); }
+    #analyze-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Progress ── */
+    #progress { display: none; margin-top: 14px; }
+    .progress-bar-wrap {
+      height: 4px; background: var(--border); border-radius: 4px; overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      transition: width .3s;
+      animation: scan 1.5s infinite;
+    }
+    @keyframes scan {
+      0%   { width: 10%; margin-left: 0; }
+      50%  { width: 60%; margin-left: 20%; }
+      100% { width: 10%; margin-left: 85%; }
+    }
+    .progress-label {
+      font-size: 12px; color: var(--accent); margin-top: 6px; text-align: center;
+    }
+
+    /* ── Results ── */
+    #result-placeholder {
+      text-align: center; padding: 60px 20px; color: var(--muted);
+    }
+    #result-placeholder .big-icon { font-size: 48px; margin-bottom: 12px; }
+
+    /* Status banner */
+    .status-banner {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;
+      font-size: 13px; font-weight: 600;
+    }
+    .status-banner.success { background: rgba(63,185,80,.12); border: 1px solid rgba(63,185,80,.3); color: var(--success); }
+    .status-banner.error   { background: rgba(248,81,73,.12);  border: 1px solid rgba(248,81,73,.3);  color: var(--error); }
+
+    /* Stats row */
+    .stats-row {
+      display: flex; gap: 12px; margin-bottom: 18px;
+    }
+    .stat-card {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 14px; text-align: center;
+    }
+    .stat-val { font-size: 22px; font-weight: 700; color: var(--accent); }
+    .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Device cards */
+    .device-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .device-card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(255,255,255,.03);
+      border-bottom: 1px solid var(--border);
+    }
+    .device-num {
+      font-size: 11px; font-weight: 700;
+      color: var(--accent); letter-spacing: .5px;
+    }
+    .conf-badge {
+      font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 600;
+    }
+    .conf-badge.yes { background: rgba(63,185,80,.15); color: var(--success); }
+    .conf-badge.no  { background: rgba(210,153,34,.15); color: var(--warn); }
+
+    .device-value {
+      font-family: var(--mono);
+      font-size: 22px; font-weight: 700;
+      color: var(--text); padding: 12px 14px 8px;
+      letter-spacing: 1px;
+    }
+    .device-meta {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      padding: 0 14px 12px;
+    }
+    .tag {
+      font-size: 11px; padding: 2px 10px; border-radius: 20px;
+      background: rgba(255,255,255,.07); color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .tag.unit { color: var(--accent); border-color: rgba(240,165,0,.3); background: rgba(240,165,0,.08); }
+
+    /* JSON view */
+    .json-toggle {
+      background: none; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 6px; padding: 6px 14px; font-size: 12px;
+      cursor: pointer; margin-top: 14px; width: 100%;
+      transition: color .2s, border-color .2s;
+    }
+    .json-toggle:hover { color: var(--text); border-color: var(--accent); }
+    #json-raw {
+      display: none; margin-top: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 16px;
+      font-family: var(--mono); font-size: 12px; line-height: 1.6;
+      color: #a9d9a4; overflow-x: auto;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon">🔍</div>
+  <div>
+    <h1>Industrial Image OCR System</h1>
+    <p>Industrial Image Alphanumeric Extraction · Powered by PaddleOCR</p>
+  </div>
+  <span class="badge">AI · OCR</span>
+</header>
+
+<main>
+
+  <!-- ── Left: Upload ── -->
+  <div class="panel">
+    <div class="panel-header"><span class="dot"></span>Upload Image</div>
+    <div class="panel-body">
+
+      <div id="drop-zone">
+        <input type="file" id="file-input" accept="image/*" />
+        <div class="upload-icon">📷</div>
+        <div class="upload-title">Drag and drop an image here, or click to upload</div>
+        <div class="upload-sub">Supported: JPG · PNG · BMP · WEBP · GIF &nbsp;|&nbsp; Max 10 MB</div>
+      </div>
+
+      <div id="preview-box">
+        <img id="preview-img" src="" alt="Preview" />
+        <div class="file-meta">
+          <span id="file-name">—</span>
+          <span id="file-size">—</span>
+        </div>
+      </div>
+
+      <button id="analyze-btn">⚡ Start Recognition</button>
+
+      <div id="progress">
+        <div class="progress-bar-wrap"><div class="progress-bar"></div></div>
+        <div class="progress-label">PaddleOCR is analyzing the image…</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Right: Results ── -->
+  <div class="panel">
+    <div class="panel-header"><span class="dot"></span>Recognition Results</div>
+    <div class="panel-body">
+
+      <div id="result-placeholder">
+        <div class="big-icon">🏭</div>
+        <div>Upload an image and the recognition results will appear here</div>
+      </div>
+
+      <div id="result-content" style="display:none">
+
+        <div id="status-banner"></div>
+
+        <div id="stats-row" class="stats-row"></div>
+
+        <div id="device-list"></div>
+
+        <button class="json-toggle" id="json-toggle">{ } View Raw JSON</button>
+        <div id="json-raw"></div>
+
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const dropZone    = document.getElementById('drop-zone');
+  const fileInput   = document.getElementById('file-input');
+  const previewBox  = document.getElementById('preview-box');
+  const previewImg  = document.getElementById('preview-img');
+  const analyzeBtn  = document.getElementById('analyze-btn');
+  const progress    = document.getElementById('progress');
+  const resultPH    = document.getElementById('result-placeholder');
+  const resultCont  = document.getElementById('result-content');
+  const jsonRaw     = document.getElementById('json-raw');
+  const jsonToggle  = document.getElementById('json-toggle');
+
+  let currentFile = null;
+
+  /* ── Drag & Drop ── */
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  function handleFile(file) {
+    currentFile = file;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    document.getElementById('file-name').textContent = file.name;
+    document.getElementById('file-size').textContent = (file.size / 1024).toFixed(1) + ' KB';
+    previewBox.style.display = 'block';
+    analyzeBtn.style.display = 'block';
+    resultPH.style.display    = 'block';
+    resultCont.style.display  = 'none';
+  }
+
+  /* ── Analyze ── */
+  analyzeBtn.addEventListener('click', async () => {
+    if (!currentFile) return;
+    analyzeBtn.disabled = true;
+    progress.style.display = 'block';
+    resultPH.style.display   = 'none';
+    resultCont.style.display  = 'none';
+
+    try {
+      const fd = new FormData();
+      fd.append('image', currentFile);
+      const res  = await fetch('/api/ocr', { method: 'POST', body: fd });
+      const data = await res.json();
+      renderResult(data);
+    } catch (err) {
+      renderResult({ status: 'error', device_count: 0, extracted_data: [], error_message: 'Request failed: ' + err.message });
+    } finally {
+      analyzeBtn.disabled   = false;
+      progress.style.display = 'none';
+    }
+  });
+
+  /* ── Render ── */
+  function renderResult(data) {
+    resultCont.style.display = 'block';
+    resultPH.style.display   = 'none';
+    jsonRaw.style.display     = 'none';
+    jsonRaw.textContent       = JSON.stringify(data, null, 2);
+
+    // Status banner
+    const banner = document.getElementById('status-banner');
+    if (data.status === 'success') {
+      banner.className = 'status-banner success';
+      banner.innerHTML = `✅ Recognition succeeded — found <strong>${data.device_count}</strong> target(s)`;
+    } else {
+      banner.className = 'status-banner error';
+      banner.innerHTML = `❌ ${data.error_message || 'Recognition failed'}`;
+    }
+
+    // Stats
+    const statsRow = document.getElementById('stats-row');
+    if (data.status === 'success') {
+      const confident = (data.extracted_data || []).filter(d => d.confident).length;
+      statsRow.innerHTML = `
+        <div class="stat-card"><div class="stat-val">${data.device_count}</div><div class="stat-lbl">Targets Found</div></div>
+        <div class="stat-card"><div class="stat-val">${confident}</div><div class="stat-lbl">High Confidence</div></div>
+        <div class="stat-card"><div class="stat-val">${data.device_count - confident}</div><div class="stat-lbl">Low Confidence</div></div>
+      `;
+      statsRow.style.display = 'flex';
+    } else {
+      statsRow.style.display = 'none';
+    }
+
+    // Device cards
+    const list = document.getElementById('device-list');
+    list.innerHTML = '';
+    (data.extracted_data || []).forEach(d => {
+      const card = document.createElement('div');
+      card.className = 'device-card';
+      card.innerHTML = `
+        <div class="device-card-header">
+          <span class="device-num">DEVICE #${d.device_index}</span>
+          <span class="conf-badge ${d.confident ? 'yes' : 'no'}">${d.confident ? '✔ High Confidence' : '⚠ Low Confidence'}</span>
+        </div>
+        <div class="device-value">${d.display_value}</div>
+        <div class="device-meta">
+          <span class="tag">Type: ${d.parameter_type}</span>
+          ${d.unit !== 'none' ? `<span class="tag unit">Unit: ${d.unit}</span>` : ''}
+        </div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  /* ── JSON toggle ── */
+  jsonToggle.addEventListener('click', () => {
+    const shown = jsonRaw.style.display === 'block';
+    jsonRaw.style.display = shown ? 'none' : 'block';
+    jsonToggle.textContent = shown ? '{ } View Raw JSON' : '{ } Hide JSON';
+  });
+</script>
+</body>
+</html>
